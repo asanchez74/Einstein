@@ -13,6 +13,7 @@ nav:
   - Exploitation Docker: docker-operations.md
   - Einstein Core: einstein-core-operations.md
   - Essai ChatGPT Plus: chatgpt-plus-essai.md
+  - Bot Telegram: telegram-einstein.md
   - Réseau:
       - OpenVPN: network-openvpn.md
       - Pi-hole: pihole-operations.md
@@ -44,3 +45,4 @@ nav:
       - ADR-0013: adr/0013-migration-messagerie-infomaniak.md
       - ADR-0014: adr/0014-strategie-sauvegarde-3-2-1.md
       - ADR-0015: adr/0015-homebridge-compose.md
+      - ADR-0016: adr/0016-bot-telegram-eleves.md

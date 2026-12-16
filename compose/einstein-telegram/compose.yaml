@@ -1,0 +1,102 @@
+name: einstein-telegram
+
+# Bot Telegram « Einstein » (ADR-0016). Même image qu'Einstein Core,
+# autre point d'entrée. Aucun port exposé : long polling sortant uniquement.
+
+services:
+  bot:
+    build:
+      context: ../..
+      dockerfile: compose/einstein-core/Dockerfile
+
+    image: einstein-core:0.1.0
+    container_name: einstein-telegram
+
+    command: ["python", "-m", "einstein_core.telegram"]
+
+    # UID/GID du propriétaire des dossiers Drive des élèves (écriture de
+    # _entrant/ et etat.json). À définir dans .env, voir README.
+    user: "${PUID:?Définir PUID dans le fichier .env}:${PGID:?Définir PGID dans le fichier .env}"
+
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+
+    environment:
+      TZ: ${TZ:-Europe/Zurich}
+      EINSTEIN_TELEGRAM_LOG_LEVEL: ${EINSTEIN_TELEGRAM_LOG_LEVEL:-INFO}
+      EINSTEIN_TELEGRAM_TOKEN_FILE: /secrets/telegram_token
+      EINSTEIN_TELEGRAM_REGISTRE_FILE: /config/eleves.json
+      EINSTEIN_TELEGRAM_STATE_DIR: /state
+
+    volumes:
+      - type: bind
+        source: ${SECRETS_DIR:-/volume1/docker/einstein/secrets/einstein-telegram}
+        target: /secrets
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CONFIG_DIR:-/volume1/docker/einstein/data/einstein-telegram/config}
+        target: /config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${STATE_DIR:-/volume1/docker/einstein/data/einstein-telegram/state}
+        target: /state
+        bind:
+          create_host_path: false
+      # Un montage par élève ; le registre référence le chemin cible.
+      - type: bind
+        source: ${CLARA_DIR:?Définir CLARA_DIR dans le fichier .env}
+        target: /eleves/clara
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${NOEMIE_DIR:?Définir NOEMIE_DIR dans le fichier .env}
+        target: /eleves/noemie
+        bind:
+          create_host_path: false
+
+    mem_limit: 128m
+    cpu_shares: 128
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+
+    # Le battement est écrit à chaque cycle (au plus 50 s de long polling),
+    # y compris pendant une panne réseau.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, sys, time;
+          sys.exit(0 if time.time() - os.path.getmtime('/state/heartbeat') < 180 else 1)
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+
+    networks:
+      - internal
+
+networks:
+  internal:
+    driver: bridge

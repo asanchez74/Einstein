@@ -174,3 +174,9 @@ de s6) ; KNX, hors service depuis le passage à Homebridge 2, est rétabli par
 surveillance
 ([ADR-0015](adr/0015-homebridge-compose.md),
 [incident du 10 novembre 2026](incidents/2026-11-10-coupure-courant-domotique.md)).
+
+Bot Telegram « Einstein » pour l'accompagnement scolaire de Clara et de
+Noémie : code, tests et documentation écrits le 16 décembre 2026, non
+déployés ([ADR-0016](adr/0016-bot-telegram-eleves.md),
+[guide](telegram-einstein.md)). Réception des photos et vocaux dans les
+dossiers des élèves, envoi des documents après validation de Tonio.

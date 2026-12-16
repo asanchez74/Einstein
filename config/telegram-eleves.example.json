@@ -1,0 +1,22 @@
+{
+  "admin": {
+    "nom": "Tonio",
+    "telegram_id": 111111111
+  },
+  "eleves": [
+    {
+      "cle": "clara",
+      "nom": "Clara",
+      "telegram_id": 222222222,
+      "dossier": "/eleves/clara",
+      "skill": "/clara"
+    },
+    {
+      "cle": "noemie",
+      "nom": "Noémie",
+      "telegram_id": 333333333,
+      "dossier": "/eleves/noemie",
+      "skill": "/noemie"
+    }
+  ]
+}
