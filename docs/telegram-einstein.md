@@ -30,15 +30,26 @@ Bot ──▶ Tonio : aperçu + [✅ Envoyer à Clara] [❌ Annuler]
 | Élève | Dossier (vu du Mac, Synology Drive) |
 |---|---|
 | Clara | `04_Clara/Ecole_Formation/Gymnase/3Cpe/2026-2027` |
-| Noémie | `05_Noémie/01_Apprentissage_ASE` |
+| Noémie | `05_Noemie/01_Apprentissage_ASE` |
 
 Dans chacun :
 
 - `_entrant/AAAA-MM-JJ/` : `HHMMSS_photo_<id>.jpg`, `HHMMSS_vocal_<id>.oga`,
   `HHMMSS_doc_<nom>`, et `demande.md` (textes, légendes, fichiers refusés) ;
 - `_sortant/<lot>/` : `message.txt` (obligatoire, 4096 caractères au plus),
-  les PDF, `PRET` écrit **en dernier** ; le bot ajoute `etat.json`
-  (`propose`, `envoi_en_cours`, `envoye`, `annule` ou `refuse` avec la raison).
+  les PDF, `PRET` écrit **en dernier** et contenant la liste des fichiers du
+  lot (un nom par ligne) ; le bot ne propose le lot que lorsque tous sont
+  présents et signale une fois un lot incomplet depuis plus de 10 minutes ;
+  il ajoute `etat.json` (`propose`, `envoi_en_cours`, `envoye`, `annule` ou
+  `refuse` avec la raison).
+
+!!! warning "Passer par SMB, pas par Synology Drive"
+
+    Test du 16 décembre 2026 : Synology Drive ne synchronise pas les fichiers
+    dans l'ordre d'écriture (`PRET` arrivé sur le NAS avant `test.pdf`) et ne
+    renvoie pas vers le Mac les fichiers écrits par le conteneur
+    (`etat.json`, et donc `_entrant/`). Lire `_entrant/` et écrire `_sortant/`
+    par le partage SMB monté sur le Mac (`/Volumes/Documents/…`).
 
 Nom de lot : lettres, chiffres, `_`, `.`, `-`, 48 caractères au plus
 (par exemple `2026-12-16_allemand_sonnenallee`).
@@ -78,10 +89,8 @@ Nom de lot : lettres, chiffres, `_`, `.`, `-`, 48 caractères au plus
 7. **Tester** : Clara envoie une photo ; vérifier l'avis à Tonio et le
    fichier dans `_entrant/`. Puis un lot de test avec `PRET`, et le bouton.
 
-## Points à vérifier au déploiement
+## Contrôles
 
-- Les fichiers écrits par le conteneur apparaissent-ils sur le Mac via
-  Synology Drive ? Sinon, lire `_entrant/` par le partage SMB `Documents`.
 - Healthcheck : `sudo docker inspect --format '{{.State.Health.Status}}' einstein-telegram`.
 
 ## Ajouter une élève

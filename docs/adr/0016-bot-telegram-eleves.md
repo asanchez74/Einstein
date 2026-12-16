@@ -1,6 +1,6 @@
 # ADR-0016 — Bot Telegram « Einstein » pour l'accompagnement scolaire
 
-- **Statut :** proposé, code et tests écrits le 16 décembre 2026 ; non déployé
+- **Statut :** déployé le 16 décembre 2026 (administrateur validé ; élèves à enregistrer)
 - **Date :** 16 décembre 2026
 
 ## Contexte
@@ -63,12 +63,18 @@ Compose sur le DS918+ :
   `compose.yaml`, puis redémarrage.
 - Limites de l'API Bot : téléchargement 20 Mo, envoi 50 Mo par fichier.
 
-## Points à vérifier au déploiement
+## Constat au déploiement (16 décembre 2026)
 
-- Synology Drive doit répercuter sur le Mac les fichiers écrits par le
-  conteneur (`_entrant/`, `etat.json`) ; sinon, indexer le dossier ou lire
-  `_entrant/` par le partage SMB.
-- Chemins exacts des dossiers (accents en NFD sur le volume Synology).
+- Bot démarré, healthcheck sain, `/start` et `/statut` répondus ; lot de test
+  proposé puis annulé, `etat.json` écrit avec l'UID 1026.
+- Synology Drive **ne renvoie pas** vers le Mac les fichiers écrits par le
+  conteneur (`etat.json`), et a synchronisé `PRET` vers le NAS avant
+  `test.pdf`, resté en attente.
+- Décision : les skills lisent `_entrant/` et écrivent `_sortant/` par le
+  partage SMB (`/Volumes/Documents`) ; `PRET` liste les fichiers du lot et le
+  bot attend qu'ils soient tous présents (avis unique après 10 minutes).
+- Chemins réels : `04_Clara/…/3Cpe/2026-2027` et `05_Noemie/01_Apprentissage_ASE`
+  (sans accent).
 
 ## Alternatives écartées
 

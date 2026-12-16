@@ -1,7 +1,7 @@
 """Boucle du bot : lecture des messages, notifications, envois validés."""
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 import logging
 from pathlib import Path
 from typing import Any, Protocol
@@ -11,6 +11,8 @@ from einstein_core.telegram.api import TelegramError
 from einstein_core.telegram.registre import Eleve, Registre
 
 logger = logging.getLogger(__name__)
+
+ATTENTE_ALERTE = timedelta(minutes=10)
 
 
 class Api(Protocol):
@@ -43,6 +45,7 @@ class Bot:
         self.max_upload_bytes = max_upload_bytes
         self.horloge = horloge
         self._inconnus_signales: set[int] = set()
+        self._attentes_signalees: set[tuple[str, str]] = set()
 
     # --- état persistant -------------------------------------------------
 
@@ -172,6 +175,26 @@ class Bot:
                 )
                 sortant.ecrire_etat(
                     dossier, "propose", self.horloge(), message_id=reponse.get("message_id")
+                )
+            self._signaler_attentes(eleve)
+
+    def _signaler_attentes(self, eleve: Eleve) -> None:
+        """Un avis unique pour un lot resté incomplet plus de 10 minutes."""
+
+        for nom, manquants in sortant.lots_en_attente(eleve).items():
+            if (eleve.cle, nom) in self._attentes_signalees:
+                continue
+            try:
+                pret = datetime.fromtimestamp((eleve.sortant / nom / "PRET").stat().st_mtime)
+            except OSError:
+                continue
+            if self.horloge() - pret >= ATTENTE_ALERTE:
+                self._attentes_signalees.add((eleve.cle, nom))
+                self.api.send_message(
+                    self.registre.admin_id,
+                    f"⏳ Lot « {nom} » ({eleve.nom}) incomplet depuis plus de 10 min, "
+                    f"il manque : {', '.join(manquants)}. "
+                    "Vérifie la synchronisation ou écris le lot par SMB.",
                 )
 
     def _traiter_bouton(self, callback: dict[str, Any]) -> None:

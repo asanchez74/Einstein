@@ -325,6 +325,47 @@ def test_lot_d_une_eleve_jamais_envoye_a_l_autre(env):
     assert api.documents == [(NOEMIE, "resume.pdf")]
 
 
+def test_lot_attend_les_fichiers_annonces_dans_pret(env):
+    api, bot, dossiers, _ = env
+    lot = preparer_lot(dossiers["clara"], pret=False)
+    (lot / "PRET").write_text("message.txt\nresume.pdf\nfiche.pdf\n", encoding="utf-8")
+
+    bot.cycle()  # fiche.pdf pas encore synchronisée
+    assert api.messages == [] and sortant.lire_etat(lot) == {}
+
+    (lot / "fiche.pdf").write_bytes(b"%PDF-1.4 fiche")
+    bot.cycle()
+    texte = api.a_ecrit(ADMIN)[0]
+    assert "fiche.pdf" in texte and "resume.pdf" in texte
+    assert sortant.lire_etat(lot)["etat"] == "propose"
+
+
+def test_lot_incomplet_signale_une_fois_apres_dix_minutes(env):
+    import os
+
+    api, bot, dossiers, _ = env
+    lot = preparer_lot(dossiers["clara"], pret=False)
+    (lot / "PRET").write_text("message.txt\nabsent.pdf\n", encoding="utf-8")
+    ancien = MAINTENANT.timestamp() - 11 * 60
+    os.utime(lot / "PRET", (ancien, ancien))
+
+    bot.cycle()
+    bot.cycle()
+
+    avis = api.a_ecrit(ADMIN)
+    assert len(avis) == 1 and "absent.pdf" in avis[0]
+    assert sortant.lire_etat(lot) == {}
+
+
+def test_nom_hors_lot_dans_pret_refuse(env):
+    api, bot, dossiers, _ = env
+    lot = preparer_lot(dossiers["clara"], pret=False)
+    (lot / "PRET").write_text("message.txt\n../../secret.pdf\n", encoding="utf-8")
+    bot.cycle()
+    assert sortant.lire_etat(lot)["etat"] == "refuse"
+    assert "noms refusés" in api.a_ecrit(ADMIN)[0]
+
+
 # --- client HTTP -------------------------------------------------------------------
 
 

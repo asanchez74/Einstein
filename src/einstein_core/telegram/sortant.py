@@ -3,8 +3,11 @@
 Un lot est un sous-dossier `<dossier>/_sortant/<lot>/` contenant :
 - `message.txt` : le texte envoyé à l'élève avant les documents ;
 - des fichiers `*.pdf` (directement dans le lot) ;
-- `PRET` : fichier vide écrit EN DERNIER, quand le lot est complet
-  (évite de proposer un lot à moitié synchronisé par Synology Drive).
+- `PRET` : écrit EN DERNIER, contenant la liste des fichiers du lot
+  (un nom par ligne, `message.txt` compris). Le lot n'est proposé que
+  lorsque tous ces fichiers sont présents : Synology Drive ne synchronise
+  pas les fichiers dans l'ordre d'écriture. Un `PRET` vide reste accepté
+  (lot écrit directement sur le NAS, par SMB).
 
 Le bot écrit `etat.json` : `propose`, puis `envoye` ou `annule`.
 Rien n'est envoyé à l'élève sans un clic de l'administrateur.
@@ -70,6 +73,13 @@ def charger_lot(eleve: Eleve, nom: str, max_upload_bytes: int) -> Lot:
     if len(lot_callback.encode()) > CALLBACK_MAX:
         raise LotError(f"{nom} : nom trop long pour un bouton Telegram")
 
+    invalides = noms_invalides(dossier)
+    if invalides:
+        raise LotError(f"{nom} : noms refusés dans PRET : {', '.join(invalides)}")
+    manquants = fichiers_manquants(dossier)
+    if manquants:
+        raise LotError(f"{nom} : fichiers annoncés absents : {', '.join(manquants)}")
+
     fichier_message = dossier / "message.txt"
     if fichier_message.is_symlink() or not fichier_message.is_file():
         raise LotError(f"{nom} : message.txt manquant")
@@ -91,8 +101,54 @@ def charger_lot(eleve: Eleve, nom: str, max_upload_bytes: int) -> Lot:
     return Lot(eleve=eleve, nom=nom, dossier=dossier, message=message, pdfs=tuple(pdfs))
 
 
+def fichiers_annonces(dossier: Path) -> list[str]:
+    """Noms listés dans PRET (lignes vides et commentaires ignorés)."""
+
+    try:
+        lignes = (dossier / "PRET").read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return []
+    return [l.strip() for l in lignes if l.strip() and not l.strip().startswith("#")]
+
+
+def _nom_valide(nom: str) -> bool:
+    return Path(nom).name == nom and nom not in {".", ".."}
+
+
+def fichiers_manquants(dossier: Path) -> list[str]:
+    """Fichiers annoncés dans PRET (noms valides) pas encore arrivés."""
+
+    return [
+        nom
+        for nom in fichiers_annonces(dossier)
+        if _nom_valide(nom) and not (dossier / nom).is_file()
+    ]
+
+
+def noms_invalides(dossier: Path) -> list[str]:
+    """Noms de PRET qui sortiraient du lot (refusés par charger_lot)."""
+
+    return [nom for nom in fichiers_annonces(dossier) if not _nom_valide(nom)]
+
+
+def lots_en_attente(eleve: Eleve) -> dict[str, list[str]]:
+    """Lots marqués PRET dont des fichiers annoncés manquent encore."""
+
+    attente: dict[str, list[str]] = {}
+    if not eleve.sortant.is_dir():
+        return attente
+    for dossier in sorted(eleve.sortant.iterdir()):
+        if dossier.is_symlink() or not dossier.is_dir():
+            continue
+        if (dossier / "PRET").is_file() and not lire_etat(dossier):
+            manquants = fichiers_manquants(dossier)
+            if manquants:
+                attente[dossier.name] = manquants
+    return attente
+
+
 def lots_prets(eleve: Eleve) -> list[str]:
-    """Noms des lots marqués PRET et pas encore proposés."""
+    """Noms des lots marqués PRET, complets et pas encore proposés."""
 
     if not eleve.sortant.is_dir():
         return []
@@ -100,8 +156,11 @@ def lots_prets(eleve: Eleve) -> list[str]:
     for dossier in sorted(eleve.sortant.iterdir()):
         if dossier.is_symlink() or not dossier.is_dir():
             continue
-        if (dossier / "PRET").is_file() and not lire_etat(dossier):
-            noms.append(dossier.name)
+        if not (dossier / "PRET").is_file() or lire_etat(dossier):
+            continue
+        if fichiers_manquants(dossier):
+            continue  # synchronisation en cours : on réessaie au cycle suivant
+        noms.append(dossier.name)
     return noms
 
 
