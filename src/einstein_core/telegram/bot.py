@@ -134,15 +134,17 @@ class Bot:
 
     def _inconnu(self, expediteur: int, message: dict[str, Any]) -> None:
         logger.info("Message ignoré d'un compte non autorisé : %s", expediteur)
-        if expediteur in self._inconnus_signales:
+        # /start obtient toujours une réponse ; tout autre premier message aussi,
+        # une seule fois (le bouton Démarrer n'apparaît pas toujours).
+        demande_start = (message.get("text") or "").startswith("/start")
+        if expediteur in self._inconnus_signales and not demande_start:
             return
         self._inconnus_signales.add(expediteur)
-        if (message.get("text") or "").startswith("/start"):
-            self.api.send_message(
-                expediteur,
-                f"Ce bot est privé. Ton identifiant Telegram est {expediteur} : "
-                "transmets-le à l'administrateur si tu dois y avoir accès.",
-            )
+        self.api.send_message(
+            expediteur,
+            f"Ce bot est privé. Ton identifiant Telegram est {expediteur} : "
+            "transmets-le à l'administrateur si tu dois y avoir accès.",
+        )
 
     # --- administrateur ------------------------------------------------------
 

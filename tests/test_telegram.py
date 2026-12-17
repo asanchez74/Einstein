@@ -207,12 +207,19 @@ def test_nom_de_document_assaini():
 
 def test_inconnu_ignore_et_recoit_son_identifiant_une_fois(env):
     api, bot, dossiers, _ = env
-    api.updates = [[msg(1, INCONNU, text="/start"), msg(2, INCONNU, text="/start")]]
+    api.updates = [[msg(1, INCONNU, text="salut"), msg(2, INCONNU, text="tu es là ?")]]
     bot.cycle()
     reponses = api.a_ecrit(INCONNU)
     assert len(reponses) == 1 and str(INCONNU) in reponses[0]
     assert api.a_ecrit(ADMIN) == []
     assert not any((d / "_entrant").exists() for d in dossiers.values())
+
+
+def test_start_repond_toujours_meme_apres_un_autre_message(env):
+    api, bot, _, _ = env
+    api.updates = [[msg(1, INCONNU, text="salut"), msg(2, INCONNU, text="/start")]]
+    bot.cycle()
+    assert len(api.a_ecrit(INCONNU)) == 2
 
 
 def test_groupes_ignores(env):
